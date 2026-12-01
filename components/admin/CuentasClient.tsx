@@ -112,7 +112,7 @@ function RegistrarVentaModal({
             <div>
               <label className="text-xs font-medium text-muted-foreground block mb-1.5">Precio / kg</label>
               <input type="number" min="0" step="100" className={inputCls} value={precio}
-                onChange={e => setPrecio(e.target.value)} placeholder="22000" />
+                onChange={e => setPrecio(e.target.value)} placeholder="24000" />
             </div>
           </div>
           <div>

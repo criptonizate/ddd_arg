@@ -8,14 +8,14 @@ export const MARCAS_SUGERIDAS = ['GST3D', 'GST3D - LITE', 'Fremover', 'Filanova'
 
 // Escala de precios por volumen mensual (kg acumulados en el mes, incluyendo esta venta)
 export const PRECIO_TIERS = [
-  { min: 15, precio: 18000 },
-  { min: 10, precio: 19000 },
-  { min: 5,  precio: 20000 },
-  { min: 0,  precio: 22000 },
+  { min: 15, precio: 20000 },
+  { min: 10, precio: 21000 },
+  { min: 5,  precio: 22000 },
+  { min: 0,  precio: 24000 },
 ] as const
 
 export function tierPrecio(totalKgMes: number): number {
-  return PRECIO_TIERS.find(t => totalKgMes >= t.min)?.precio ?? 22000
+  return PRECIO_TIERS.find(t => totalKgMes >= t.min)?.precio ?? 24000
 }
 
 export interface Filamento {

@@ -17,7 +17,7 @@ import { useCart } from '@/components/store/CartProvider'
 import { useFocusTrap } from '@/lib/hooks/useFocusTrap'
 
 const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '543804559909'
-const PRECIO_BASE_DEFAULT = 22000
+const PRECIO_BASE_DEFAULT = 24000
 
 // Dirección del local para retiro en persona. EDITAR cuando cambie el domicilio.
 // La query de Google Maps es la dirección tal cual: Maps la geocodifica.

@@ -65,7 +65,7 @@ export async function getCalculadoraConfig(): Promise<CalculadoraConfig> {
 
   if (error || !data) {
     return {
-      precio_filamento_kg: 20000,
+      precio_filamento_kg: 22000,
       precio_kwh: 140,
       consumo_w: 120,
       vida_util_horas: 4320,

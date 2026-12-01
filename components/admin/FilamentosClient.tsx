@@ -304,7 +304,7 @@ function FilamentoCard({
   // Formulario venta
   const [showVenta, setShowVenta] = useState(false)
   const [ventaKg, setVentaKg] = useState(1)
-  const [ventaPrecioKg, setVentaPrecioKg] = useState('22000')
+  const [ventaPrecioKg, setVentaPrecioKg] = useState('24000')
   const [ventaCliente, setVentaCliente] = useState('')
   const [ventaClienteId, setVentaClienteId] = useState<string | null>(null)
   const [ventaClienteKgMes, setVentaClienteKgMes] = useState<number | null>(null)
@@ -627,7 +627,7 @@ function FilamentoCard({
     setVentaCliente('')
     setVentaClienteSearch('')
     setVentaClienteKgMes(null)
-    setVentaPrecioKg('22000')
+    setVentaPrecioKg('24000')
   }
 
   async function handleCrearCliente() {
@@ -1593,13 +1593,13 @@ function VentaGlobalModal({
   const totalKgVenta = items.reduce((s, i) => s + (i.kg || 0), 0)
   const kgMesTotal = (clienteKgMes ?? 0) + totalKgVenta
   const tier = tierPrecio(kgMesTotal)
-  // Descuento por volumen: base PLA común = 22000; el "tier" es el precio PLA con descuento aplicado.
-  // Ese mismo descuento se aplica al precio_kg individual de CADA filamento (ej: SILK 26500 → 26500 - desc).
-  const descuentoVolumen = Math.max(0, 22000 - tier)
+  // Descuento por volumen: base PLA común = 24000; el "tier" es el precio PLA con descuento aplicado.
+  // Ese mismo descuento se aplica al precio_kg individual de CADA filamento (ej: SILK 28500 → 28500 - desc).
+  const descuentoVolumen = Math.max(0, 24000 - tier)
   function precioParaItem(filId: string): number {
     if (precioOverride !== null) return precioOverride
     const f = filamentos.find(x => x.id === filId)
-    const base = f?.precio_kg ?? 22000
+    const base = f?.precio_kg ?? 24000
     return Math.max(0, base - descuentoVolumen)
   }
 
@@ -1848,7 +1848,7 @@ function VentaGlobalModal({
               </div>
               <div className="flex gap-1.5 flex-wrap">
                 {[...PRECIO_TIERS].map(t => {
-                  const desc = Math.max(0, 22000 - t.precio)
+                  const desc = Math.max(0, 24000 - t.precio)
                   return (
                     <span key={t.min} className={`text-[10px] px-2 py-0.5 rounded-full font-mono border ${
                       tier === t.precio ? 'bg-blue-600 text-white border-blue-600' : 'text-muted-foreground border-border'
@@ -1863,7 +1863,7 @@ function VentaGlobalModal({
                   {items.filter(i => i.filamentoId).map((i, idx) => {
                     const f = filamentos.find(x => x.id === i.filamentoId)
                     if (!f) return null
-                    const base = f.precio_kg ?? 22000
+                    const base = f.precio_kg ?? 24000
                     const precio = precioParaItem(i.filamentoId)
                     return (
                       <p key={idx} className="text-[10px] font-mono text-blue-700 dark:text-blue-300 flex justify-between gap-2">
