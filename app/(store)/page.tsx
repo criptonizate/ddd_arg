@@ -1,5 +1,5 @@
 ﻿import { getFilamentosDisponibles } from '@/lib/actions/filamentos'
-import { PRECIO_TIERS } from '@/lib/filamentos-helpers'
+import { TIERS_MEMBRESIA } from '@/lib/membresia-helpers'
 import Link from 'next/link'
 import Image from 'next/image'
 
@@ -16,9 +16,10 @@ export default async function HomePage() {
   const filamentos = await getFilamentosDisponibles()
 
   const totalColores = filamentos.length
-  const precioBase = PRECIO_TIERS[PRECIO_TIERS.length - 1].precio        // precio sin descuento
-  const mejorPrecio = Math.min(...PRECIO_TIERS.map(t => t.precio))       // precio más bajo
-  const mejorDescuento = PRECIO_TIERS.find(t => t.precio === mejorPrecio)
+  const precios = filamentos.map(f => f.precio_kg).filter(p => p > 0)
+  const precioBase = precios.length > 0 ? Math.min(...precios) : 0        // precio del filamento más barato
+  const mejorDescuento = TIERS_MEMBRESIA[0]                               // tier con mayor descuento
+  const mejorPrecio = Math.max(0, precioBase - mejorDescuento.descuento)  // mejor precio aplicando descuento
   const fmtARS = (n: number) => `$${n.toLocaleString('es-AR')}`
 
   return (

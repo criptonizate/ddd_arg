@@ -74,6 +74,11 @@ export const TIERS_MEMBRESIA = [
 
 export const KG_ACTIVACION_MEMBRESIA = Math.min(...TIERS_MEMBRESIA.map(t => t.min))  // 5 kg
 
+/** Descuento por volumen mensual (ARS/kg). Devuelve 0 si no alcanza ningún tier. */
+export function getDescuentoVolumen(kgMes: number): number {
+  return TIERS_MEMBRESIA.find(t => kgMes >= t.min)?.descuento ?? 0
+}
+
 // Devuelve el próximo tier (el de min más chico que sea mayor al min actual).
 // Si ya es el nivel máximo (Platino), devuelve undefined.
 // Si no tiene nivel, devuelve el tier más bajo (Plata).

@@ -42,6 +42,10 @@ export default async function FilamentosPage() {
     user ? getSaldoCoins(user.id).catch(() => 0) : Promise.resolve(0),
   ])
 
+  const precioDefault = filamentos.length > 0
+    ? Math.min(...filamentos.map(f => f.precio_kg).filter(p => p > 0))
+    : 0
+
   return (
     <div className="max-w-6xl 2xl:max-w-[1600px] mx-auto px-3 sm:px-4 py-6 sm:py-10">
       <div className="mb-4 sm:mb-6">
@@ -57,6 +61,7 @@ export default async function FilamentosPage() {
         initialUser={user}
         membresia={membresia}
         saldoCoins={saldoCoins}
+        precioDefault={precioDefault}
       />
     </div>
   )

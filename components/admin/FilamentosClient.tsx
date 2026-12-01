@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useTransition, useRef } from 'react'
 import { Plus, Trash2, X, ChevronDown, ChevronUp, Minus, PackagePlus, ShoppingBag, TrendingUp, Pencil, Image as ImageIcon, CheckCircle2, Clock, Package, Phone, Loader2, AlertCircle, Link2, Eye, EyeOff, MessageSquare, RefreshCw, Coins } from 'lucide-react'
-import { MATERIALES, TIPOS_FILAMENTO, MARCAS_SUGERIDAS, tierPrecio, PRECIO_TIERS, type Filamento, type FilamentoMovimiento, type VentaFilamento, type Material } from '@/lib/filamentos-helpers'
+import { MATERIALES, TIPOS_FILAMENTO, MARCAS_SUGERIDAS, type Filamento, type FilamentoMovimiento, type VentaFilamento, type Material } from '@/lib/filamentos-helpers'
+import { TIERS_MEMBRESIA, getDescuentoVolumen } from '@/lib/membresia-helpers'
 import {
   createFilamento,
   updateFilamento,
@@ -607,9 +608,10 @@ function FilamentoCard({
   const ventaCostoTotal = ventaKgNum * fil.costo_kg
   const ventaGanancia = ventaPrecioTotal - ventaCostoTotal
   const ventaMargen = ventaPrecioTotal > 0 ? (ventaGanancia / ventaPrecioTotal) * 100 : 0
-  // Tier de precio basado en acumulado mensual del cliente
+  // Descuento por volumen basado en acumulado mensual del cliente
   const kgMesAcum = (ventaClienteKgMes ?? 0) + ventaKgNum
-  const tierSugerido = tierPrecio(kgMesAcum)
+  const descuentoSugerido = getDescuentoVolumen(kgMesAcum)
+  const tierSugeridoMin = TIERS_MEMBRESIA.find(t => kgMesAcum >= t.min)?.min ?? -1
 
   async function onClienteSelect(c: ClienteBasic) {
     setVentaClienteId(c.id)
@@ -619,7 +621,7 @@ function FilamentoCard({
     const mes = ventaFecha.slice(0, 7)
     const kg = await getKgMensualesCliente(c.id, mes)
     setVentaClienteKgMes(kg)
-    setVentaPrecioKg(String(tierPrecio(kg + ventaKgNum)))
+    setVentaPrecioKg(String(Math.max(0, fil.precio_kg - getDescuentoVolumen(kg + ventaKgNum))))
   }
 
   function clearCliente() {
@@ -1043,7 +1045,7 @@ function FilamentoCard({
                       if (ventaClienteId) {
                         const kg = await getKgMensualesCliente(ventaClienteId, fecha.slice(0, 7))
                         setVentaClienteKgMes(kg)
-                        setVentaPrecioKg(String(tierPrecio(kg + ventaKgNum)))
+                        setVentaPrecioKg(String(Math.max(0, fil.precio_kg - getDescuentoVolumen(kg + ventaKgNum))))
                       }
                     }}
                     className="w-full text-sm border border-border rounded-lg px-2.5 py-1.5 bg-background focus:outline-none focus:ring-2 focus:ring-green-400/40" />
@@ -1095,13 +1097,14 @@ function FilamentoCard({
                   </div>
                   {/* Barra de progreso de tiers */}
                   <div className="space-y-1">
-                    {[...PRECIO_TIERS].reverse().map((t, i, arr) => {
+                    {[...TIERS_MEMBRESIA, { min: 0, descuento: 0, label: 'Precio público' } as const].reverse().map((t, i, arr) => {
                       const nextTier = arr[i + 1]
                       const max = nextTier ? nextTier.min : t.min + 5
                       const from = t.min
-                      const active = tierSugerido === t.precio
+                      const active = tierSugeridoMin === t.min
                       const pct = Math.min(100, Math.max(0, ((kgMesAcum - from) / (max - from)) * 100))
                       const llegó = kgMesAcum >= from
+                      const precioEfectivo = Math.max(0, fil.precio_kg - t.descuento)
                       return (
                         <div key={t.min} className={`rounded-md px-2 py-1.5 border ${active ? 'border-blue-500 bg-blue-100 dark:bg-blue-900/40' : 'border-border bg-secondary/30'}`}>
                           <div className="flex items-center justify-between mb-1">
@@ -1109,7 +1112,7 @@ function FilamentoCard({
                               {t.min === 0 ? 'Precio público' : `${t.min}+ kg`} {active && '← actual'}
                             </span>
                             <span className={`text-[10px] font-mono font-bold ${active ? 'text-blue-700 dark:text-blue-300' : 'text-muted-foreground'}`}>
-                              ${(t.precio / 1000).toFixed(0)}k/kg
+                              ${(precioEfectivo / 1000).toFixed(0)}k/kg
                             </span>
                           </div>
                           {active && max && (
@@ -1121,14 +1124,17 @@ function FilamentoCard({
                       )
                     })}
                   </div>
-                  {tierSugerido !== ventaPrecioKgNum && (
-                    <button type="button"
-                      className="text-[10px] text-blue-600 dark:text-blue-400 underline w-full text-left"
-                      onClick={() => setVentaPrecioKg(String(tierSugerido))}
-                    >
-                      ↳ Aplicar precio de escala: ${(tierSugerido / 1000).toFixed(0)}k/kg
-                    </button>
-                  )}
+                  {(() => {
+                    const precioSugerido = Math.max(0, fil.precio_kg - descuentoSugerido)
+                    return precioSugerido !== ventaPrecioKgNum ? (
+                      <button type="button"
+                        className="text-[10px] text-blue-600 dark:text-blue-400 underline w-full text-left"
+                        onClick={() => setVentaPrecioKg(String(precioSugerido))}
+                      >
+                        ↳ Aplicar precio de escala: ${(precioSugerido / 1000).toFixed(0)}k/kg
+                      </button>
+                    ) : null
+                  })()}
                 </div>
               )}
 
@@ -1592,14 +1598,12 @@ function VentaGlobalModal({
 
   const totalKgVenta = items.reduce((s, i) => s + (i.kg || 0), 0)
   const kgMesTotal = (clienteKgMes ?? 0) + totalKgVenta
-  const tier = tierPrecio(kgMesTotal)
-  // Descuento por volumen: base PLA común = 24000; el "tier" es el precio PLA con descuento aplicado.
-  // Ese mismo descuento se aplica al precio_kg individual de CADA filamento (ej: SILK 28500 → 28500 - desc).
-  const descuentoVolumen = Math.max(0, 24000 - tier)
+  // Descuento por volumen derivado de TIERS_MEMBRESIA según kg acumulados del cliente.
+  const descuentoVolumen = getDescuentoVolumen(kgMesTotal)
   function precioParaItem(filId: string): number {
     if (precioOverride !== null) return precioOverride
     const f = filamentos.find(x => x.id === filId)
-    const base = f?.precio_kg ?? 24000
+    const base = f?.precio_kg ?? 0
     return Math.max(0, base - descuentoVolumen)
   }
 
@@ -1847,23 +1851,20 @@ function VentaGlobalModal({
                 </span>
               </div>
               <div className="flex gap-1.5 flex-wrap">
-                {[...PRECIO_TIERS].map(t => {
-                  const desc = Math.max(0, 24000 - t.precio)
-                  return (
-                    <span key={t.min} className={`text-[10px] px-2 py-0.5 rounded-full font-mono border ${
-                      tier === t.precio ? 'bg-blue-600 text-white border-blue-600' : 'text-muted-foreground border-border'
-                    }`}>
-                      {t.min === 0 ? '<5' : `${t.min}+`} kg → {desc === 0 ? 's/desc.' : `−$${(desc / 1000).toFixed(0)}k/kg`}
-                    </span>
-                  )
-                })}
+                {[...TIERS_MEMBRESIA, { min: 0, descuento: 0 }].map(t => (
+                  <span key={t.min} className={`text-[10px] px-2 py-0.5 rounded-full font-mono border ${
+                    descuentoVolumen === t.descuento ? 'bg-blue-600 text-white border-blue-600' : 'text-muted-foreground border-border'
+                  }`}>
+                    {t.min === 0 ? '<5' : `${t.min}+`} kg → {t.descuento === 0 ? 's/desc.' : `−$${(t.descuento / 1000).toFixed(0)}k/kg`}
+                  </span>
+                ))}
               </div>
               {precioOverride === null && items.some(i => i.filamentoId) && (
                 <div className="pt-1 border-t border-blue-200 dark:border-blue-800 space-y-0.5">
                   {items.filter(i => i.filamentoId).map((i, idx) => {
                     const f = filamentos.find(x => x.id === i.filamentoId)
                     if (!f) return null
-                    const base = f.precio_kg ?? 24000
+                    const base = f.precio_kg ?? 0
                     const precio = precioParaItem(i.filamentoId)
                     return (
                       <p key={idx} className="text-[10px] font-mono text-blue-700 dark:text-blue-300 flex justify-between gap-2">

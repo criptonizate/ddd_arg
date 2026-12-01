@@ -17,7 +17,7 @@ import { useCart } from '@/components/store/CartProvider'
 import { useFocusTrap } from '@/lib/hooks/useFocusTrap'
 
 const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '543804559909'
-const PRECIO_BASE_DEFAULT = 24000
+// precioDefault se recibe como prop desde el servidor (mínimo precio_kg de los filamentos disponibles)
 
 // Dirección del local para retiro en persona. EDITAR cuando cambie el domicilio.
 // La query de Google Maps es la dirección tal cual: Maps la geocodifica.
@@ -520,13 +520,14 @@ function Lightbox({ fotos, startIdx, onClose, managesHistory = true }: { fotos: 
 // ── Card del grupo (marca + material) ─────────────────────────────────────────
 
 function FilamentoGrupoCard({
-  grupo, cart, onOpen, onAddColor, addCooldown,
+  grupo, cart, onOpen, onAddColor, addCooldown, precioDefault,
 }: {
   grupo: { marca: string; material: string; filamentos: Filamento[] }
   cart: CartItem[]
   onOpen: () => void
   onAddColor: (f: Filamento) => void
   addCooldown: Set<string>
+  precioDefault: number
 }) {
   // Representativo: el primer color con stock y con foto. Fallback: primero del grupo.
   const conFoto = grupo.filamentos.find(f => (f.imagen_url || f.imagen_url_2 || f.imagen_url_3) && maxKg(f) > 0)
@@ -548,7 +549,7 @@ function FilamentoGrupoCard({
     .filter(i => i.filamento.marca === grupo.marca && i.filamento.material === grupo.material)
     .reduce((s, i) => s + i.rollos, 0)
 
-  const precios = grupo.filamentos.map(f => f.precio_kg ?? PRECIO_BASE_DEFAULT)
+  const precios = grupo.filamentos.map(f => f.precio_kg ?? precioDefault)
   const precioMin = Math.min(...precios)
   const precioMax = Math.max(...precios)
   const precioLabel = precioMin === precioMax
@@ -671,7 +672,7 @@ function FilamentoGrupoCard({
 
 function GrupoColoresModal({
   grupo, onClose, cart, addToCart, setRollos, removeFromCart, precioParaFilamento, descuento,
-  misAlertas, alertando, handleAvisar, onPayNow,
+  misAlertas, alertando, handleAvisar, onPayNow, precioDefault,
 }: {
   grupo: { marca: string; material: string; filamentos: Filamento[] }
   onClose: () => void
@@ -685,10 +686,11 @@ function GrupoColoresModal({
   alertando: string | null
   handleAvisar: (id: string) => void
   onPayNow: () => void
+  precioDefault: number
 }) {
   // Totales del carrito global para la barra sticky de "Pagar ahora".
   const totalKgCart = cart.reduce((s, i) => s + i.rollos, 0)
-  const totalCart = cart.reduce((s, i) => s + i.rollos * ((i.filamento.precio_kg ?? PRECIO_BASE_DEFAULT) - descuento), 0)
+  const totalCart = cart.reduce((s, i) => s + i.rollos * ((i.filamento.precio_kg ?? precioDefault) - descuento), 0)
   const panelRef = useRef<HTMLDivElement>(null)
   useFocusTrap(panelRef, true)
   const [lightboxFotos, setLightboxFotos] = useState<string[] | null>(null)
@@ -783,7 +785,7 @@ function GrupoColoresModal({
             const enMax = enCart >= disponible
             const sinStock = disponible <= 0
             const precio = precioParaFilamento(f)
-            const precioBase = f.precio_kg ?? PRECIO_BASE_DEFAULT
+            const precioBase = f.precio_kg ?? precioDefault
             const yaAlertado = misAlertas.includes(f.id)
             const cargandoAlerta = alertando === f.id
             const fotosColor = [f.imagen_url, f.imagen_url_2, f.imagen_url_3].filter(Boolean) as string[]
@@ -1202,6 +1204,7 @@ export default function FilamentosShop({
   initialUser,
   membresia: initialMembresia,
   saldoCoins = 0,
+  precioDefault = 0,
 }: {
   filamentos: Filamento[]
   agotados?: Filamento[]
@@ -1209,6 +1212,7 @@ export default function FilamentosShop({
   initialUser?: User | null
   membresia?: MembresiaStatus | null
   saldoCoins?: number
+  precioDefault?: number
 }) {
   const [cart, setCart] = useState<CartItem[]>([])
   const [showCart, setShowCart] = useState(false)
@@ -1711,8 +1715,8 @@ export default function FilamentosShop({
   // En trial, se fuerza el mínimo para que siempre aplique el descuento Mayorista.
   const kgEfectivo = membresia?.esTrial ? Math.max(5, kgAcumulados + totalKg) : kgAcumulados + totalKg
   const { descuento, label: descLabel } = getDescuento(kgEfectivo)
-  const subtotal = cart.reduce((s, i) => s + i.rollos * ((i.filamento.precio_kg ?? PRECIO_BASE_DEFAULT) - descuento), 0)
-  const precioUnitarioPromedio = totalKg > 0 ? Math.round(subtotal / totalKg) : PRECIO_BASE_DEFAULT - descuento
+  const subtotal = cart.reduce((s, i) => s + i.rollos * ((i.filamento.precio_kg ?? precioDefault) - descuento), 0)
+  const precioUnitarioPromedio = totalKg > 0 ? Math.round(subtotal / totalKg) : precioDefault - descuento
 
   function loginConCarrito() {
     try { localStorage.setItem('ddd_cart_filamentos', JSON.stringify(cart)) } catch { /* noop */ }
@@ -1914,7 +1918,7 @@ export default function FilamentosShop({
           items: cart.map(i => ({
             filamento_id: i.filamento.id, nombre: i.filamento.nombre, color: i.filamento.color,
             material: i.filamento.material, marca: i.filamento.marca, rollos: i.rollos,
-            precio_unitario: i.filamento.precio_kg ?? PRECIO_BASE_DEFAULT,
+            precio_unitario: i.filamento.precio_kg ?? precioDefault,
           })),
           puntosACanjear: puntosACanjear > 0 ? puntosACanjear : undefined,
           idempotencyKey,
@@ -1932,7 +1936,7 @@ export default function FilamentosShop({
             if (clienteTelefono.trim()) localStorage.setItem('ddd_guest_telefono', clienteTelefono.trim())
           } catch { /* noop */ }
         }
-        setPedidoSnapshot({ items: cart.map(i => ({ ...i, precioUnitario: (i.filamento.precio_kg ?? PRECIO_BASE_DEFAULT) - descuento })), kg: totalKg, subtotal, descuento, descLabel })
+        setPedidoSnapshot({ items: cart.map(i => ({ ...i, precioUnitario: (i.filamento.precio_kg ?? precioDefault) - descuento })), kg: totalKg, subtotal, descuento, descLabel })
         setPedidoNumero(result.numero!); setCheckoutStep('done'); setCart([]); setShowCart(false)
         // Item 5 — Limpiar carrito en DB
         import('@/lib/actions/filamentos').then(({ limpiarCarritoUsuario }) => limpiarCarritoUsuario())
@@ -2261,7 +2265,7 @@ export default function FilamentosShop({
                 {normales.length > 0 && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
                     {normales.map(g => (
-                      <FilamentoGrupoCard key={g.key} grupo={g} cart={cart} onOpen={() => setGrupoAbierto(g)} onAddColor={addToCart} addCooldown={addCooldown} />
+                      <FilamentoGrupoCard key={g.key} grupo={g} cart={cart} onOpen={() => setGrupoAbierto(g)} onAddColor={addToCart} addCooldown={addCooldown} precioDefault={precioDefault} />
                     ))}
                   </div>
                 )}
@@ -2277,7 +2281,7 @@ export default function FilamentosShop({
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
                       {especiales.map(g => (
-                        <FilamentoGrupoCard key={g.key} grupo={g} cart={cart} onOpen={() => setGrupoAbierto(g)} onAddColor={addToCart} addCooldown={addCooldown} />
+                        <FilamentoGrupoCard key={g.key} grupo={g} cart={cart} onOpen={() => setGrupoAbierto(g)} onAddColor={addToCart} addCooldown={addCooldown} precioDefault={precioDefault} />
                       ))}
                     </div>
                   </div>
@@ -2301,12 +2305,13 @@ export default function FilamentosShop({
           addToCart={addToCart}
           setRollos={setRollos}
           removeFromCart={removeFromCart}
-          precioParaFilamento={(f) => (f.precio_kg ?? PRECIO_BASE_DEFAULT) - descuento}
+          precioParaFilamento={(f) => (f.precio_kg ?? precioDefault) - descuento}
           descuento={descuento}
           misAlertas={misAlertas}
           alertando={alertando}
           handleAvisar={handleAvisar}
           onPayNow={abrirCheckout}
+          precioDefault={precioDefault}
         />
       )}
 
@@ -2444,7 +2449,7 @@ export default function FilamentosShop({
               {(() => {
                 // Subtotal es el precio con descuento ya aplicado — para mostrar la
                 // resta correcta necesitamos el bruto (precio base × kg).
-                const subtotalBruto = cart.reduce((s, i) => s + i.rollos * (i.filamento.precio_kg ?? PRECIO_BASE_DEFAULT), 0)
+                const subtotalBruto = cart.reduce((s, i) => s + i.rollos * (i.filamento.precio_kg ?? precioDefault), 0)
                 const ahorroMembresia = subtotalBruto - subtotal
                 return (
                   <div className="space-y-1 pt-1">
@@ -2529,7 +2534,7 @@ export default function FilamentosShop({
                       <div key={i.filamento.id} className="flex items-center gap-2 text-sm">
                         <span className="w-3 h-3 rounded-full shrink-0 border border-black/10" style={{ backgroundColor: colorToCss(i.filamento.color) }} />
                         <span className="flex-1 truncate text-xs">{i.rollos} kg {colorEnEs(i.filamento.color)} — {i.filamento.material}</span>
-                        <span className="text-xs font-mono text-muted-foreground">{fmtARS(i.rollos * ((i.filamento.precio_kg ?? PRECIO_BASE_DEFAULT) - descuento))}</span>
+                        <span className="text-xs font-mono text-muted-foreground">{fmtARS(i.rollos * ((i.filamento.precio_kg ?? precioDefault) - descuento))}</span>
                       </div>
                     ))}
                     <div className="border-t border-border mt-2 pt-2 space-y-1">
