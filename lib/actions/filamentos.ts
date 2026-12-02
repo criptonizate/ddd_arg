@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath, updateTag } from 'next/cache'
-import { createServiceClient } from '@/lib/supabase/server'
+import { createServiceClient, createAnonClient } from '@/lib/supabase/server'
 import { getAdminUser } from './auth'
 import type { Material, Filamento, FilamentoMovimiento } from '@/lib/filamentos-helpers'
 import { notifyAdmin } from '@/lib/telegram'
@@ -21,7 +21,7 @@ export async function getFilamentos(): Promise<Filamento[]> {
 
 // Público — sin auth, solo filamentos con stock disponible (descuenta reservas activas)
 export async function getFilamentosDisponibles(): Promise<Filamento[]> {
-  const supabase = createServiceClient()
+  const supabase = createAnonClient()
   const now = new Date().toISOString()
 
   const [{ data: fils }, { data: reservas }] = await Promise.all([
@@ -86,6 +86,15 @@ export async function updateFilamento(
 export async function deleteFilamento(id: string): Promise<{ error?: string }> {
   await getAdminUser()
   const supabase = createServiceClient()
+  // Verificar que no haya pedidos activos antes de borrar
+  const { count } = await supabase
+    .from('filamento_pedidos')
+    .select('id', { count: 'exact', head: true })
+    .contains('items', JSON.stringify([{ filamento_id: id }]))
+    .in('estado', ['pendiente', 'confirmado'])
+  if (count && count > 0) {
+    return { error: `No se puede eliminar: hay ${count} pedido(s) activo(s) con este filamento` }
+  }
   const { error } = await supabase.from('filamentos').delete().eq('id', id)
   if (error) return { error: error.message }
   revalidatePath('/admin/filamentos'); updateTag('filamentos')
@@ -551,7 +560,7 @@ export async function deleteVentaFilamento(
 // ── Filamentos agotados (para alertas de stock) ───────────────────────────────
 
 export async function getFilamentosAgotados(): Promise<Filamento[]> {
-  const supabase = createServiceClient()
+  const supabase = createAnonClient()
   const { data } = await supabase
     .from('filamentos')
     .select('id, nombre, marca, tipo, material, color, rollos_cerrados, gramos_sueltos, peso_rollo_gr, imagen_url, imagen_url_2, imagen_url_3')
@@ -1022,4 +1031,20 @@ export async function descartarSugerencia(id: string): Promise<{ error?: string 
   revalidatePath('/admin/filamentos'); updateTag('filamentos')
   revalidatePath('/cuenta')
   return {}
+}
+
+// ── Ajuste masivo de precios (admin) ──────────────────────────────────────────
+
+export async function ajustarPreciosFilamentos(
+  delta: number,
+): Promise<{ error?: string; actualizados?: number }> {
+  await getAdminUser()
+  if (!Number.isFinite(delta) || delta === 0) return { error: 'El ajuste debe ser un número distinto de cero' }
+  const supabase = createServiceClient()
+  const { data, error } = await supabase.rpc('ajustar_precios_filamentos', { p_delta: delta })
+  if (error) return { error: error.message }
+  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  revalidatePath('/filamentos')
+  revalidatePath('/')
+  return { actualizados: (data as number) ?? 0 }
 }

@@ -80,6 +80,25 @@ export default function InsumosShop({
     if (user) setClienteNombre(prev => prev || (user.user_metadata?.full_name ?? ''))
   }, [user])
 
+  // Restaurar carrito si volvió de OAuth con backup
+  useEffect(() => {
+    if (!user) return
+    try {
+      const bak = localStorage.getItem('insumos_cart_bak')
+      if (!bak) return
+      localStorage.removeItem('insumos_cart_bak')
+      const items: { id: string; cantidad: number }[] = JSON.parse(bak)
+      setCart(prev => {
+        if (prev.length) return prev
+        return items.flatMap(({ id, cantidad }) => {
+          const ins = insumos.find(i => i.id === id)
+          if (!ins || ins.stock <= 0) return []
+          return [{ insumo: ins, cantidad: Math.min(cantidad, ins.stock) }]
+        })
+      })
+    } catch {}
+  }, [user]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const categorias = useMemo(() => Array.from(new Set(insumos.map(i => i.categoria))).sort(), [insumos])
 
   const filtered = useMemo(() => {
@@ -100,6 +119,12 @@ export default function InsumosShop({
   const totalUnidades = cart.reduce((s, i) => s + i.cantidad, 0)
 
   function loginConCarrito() {
+    // Persistir carrito antes del redirect para recuperarlo al volver
+    try {
+      if (cart.length) {
+        localStorage.setItem('insumos_cart_bak', JSON.stringify(cart.map(i => ({ id: i.insumo.id, cantidad: i.cantidad }))))
+      }
+    } catch {}
     signInWithGoogleAndReturn('/insumos')
   }
 
@@ -135,25 +160,31 @@ export default function InsumosShop({
     if (!clienteNombre.trim()) { setCheckoutError('Tu nombre es requerido'); return }
     setCheckoutError(''); setCheckoutStep('saving')
     startTransition(async () => {
-      const result = await crearPedidoInsumo({
-        cliente_nombre: clienteNombre,
-        cliente_telefono: clienteTelefono,
-        items: cart.map(i => ({
-          insumo_id: i.insumo.id,
-          nombre: i.insumo.nombre,
-          cantidad: i.cantidad,
-          precio_unitario: i.insumo.precio_unitario,
-        })),
-        total,
-        descuento_pct: 0,
-      })
-      if (result.error) { setCheckoutError(result.error); setCheckoutStep('form'); return }
-      if (user && clienteTelefono.trim()) {
-        const sb = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
-        sb.auth.updateUser({ data: { phone: clienteTelefono.trim() } })
+      try {
+        const result = await crearPedidoInsumo({
+          cliente_nombre: clienteNombre,
+          cliente_telefono: clienteTelefono,
+          items: cart.map(i => ({
+            insumo_id: i.insumo.id,
+            nombre: i.insumo.nombre,
+            cantidad: i.cantidad,
+            precio_unitario: i.insumo.precio_unitario,
+          })),
+          total,
+          descuento_pct: 0,
+        })
+        if (result.error) { setCheckoutError(result.error); setCheckoutStep('form'); return }
+        if (user && clienteTelefono.trim()) {
+          const sb = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
+          sb.auth.updateUser({ data: { phone: clienteTelefono.trim() } })
+        }
+        setPedidoSnapshot({ items: cart, total })
+        setPedidoNumero(result.numero!); setCheckoutStep('done'); setCart([]); setShowCart(false)
+      } catch (err) {
+        setCheckoutError('Error de conexión. Revisá tu internet e intentá de nuevo.')
+        setCheckoutStep('form')
+        console.error('[InsumosShop] checkout error:', err)
       }
-      setPedidoSnapshot({ items: cart, total })
-      setPedidoNumero(result.numero!); setCheckoutStep('done'); setCart([]); setShowCart(false)
     })
   }
 

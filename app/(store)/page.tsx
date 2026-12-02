@@ -1,4 +1,5 @@
-﻿import { getFilamentosDisponibles } from '@/lib/actions/filamentos'
+﻿import { unstable_cache } from 'next/cache'
+import { getFilamentosDisponibles } from '@/lib/actions/filamentos'
 import { TIERS_MEMBRESIA } from '@/lib/membresia-helpers'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -12,14 +13,20 @@ export const metadata = {
 
 export const revalidate = 300
 
+const getHomePreciosCacheados = unstable_cache(
+  () => getFilamentosDisponibles(),
+  ['home-filamentos-precios'],
+  { tags: ['filamentos'], revalidate: 300 },
+)
+
 export default async function HomePage() {
-  const filamentos = await getFilamentosDisponibles()
+  const filamentos = await getHomePreciosCacheados()
 
   const totalColores = filamentos.length
   const precios = filamentos.map(f => f.precio_kg).filter(p => p > 0)
-  const precioBase = precios.length > 0 ? Math.min(...precios) : 0        // precio del filamento más barato
-  const mejorDescuento = TIERS_MEMBRESIA[0]                               // tier con mayor descuento
-  const mejorPrecio = Math.max(0, precioBase - mejorDescuento.descuento)  // mejor precio aplicando descuento
+  const precioBase = precios.length > 0 ? Math.min(...precios) : 0
+  const mejorDescuento = TIERS_MEMBRESIA[0]
+  const mejorPrecio = precioBase > 0 ? Math.max(0, precioBase - mejorDescuento.descuento) : 0
   const fmtARS = (n: number) => `$${n.toLocaleString('es-AR')}`
 
   return (

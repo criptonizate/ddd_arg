@@ -370,6 +370,13 @@ export async function updateEstadoPedidoFilamento(
   if (error) return { error: error.message }
   // Al cancelar, liberar la reserva de stock y revertir cualquier coin del pedido
   if (estado === 'cancelado') {
+    // Protección: si el pedido estaba confirmado, el stock ya fue descontado
+    // y solo debe restaurarse via anularPedidoConfirmado (que usa los RPCs correctos)
+    const { data: pedidoActual } = await supabase
+      .from('filamento_pedidos').select('estado').eq('id', id).single()
+    if (pedidoActual?.estado === 'confirmado') {
+      return { error: 'No se puede cancelar un pedido confirmado. Usá "Anular pedido" para restaurar el stock correctamente.' }
+    }
     await supabase.from('filamento_reservas').delete().eq('pedido_id', id)
     const { revertirCoinsDePedido } = await import('./ddd-coins')
     await revertirCoinsDePedido(id)

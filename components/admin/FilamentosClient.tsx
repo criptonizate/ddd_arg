@@ -24,6 +24,7 @@ import {
   marcarSugerenciaLeida,
   notificarSugerenciaDisponible,
   descartarSugerencia,
+  ajustarPreciosFilamentos,
   type UsuarioRegistrado,
   type FilamentoSugerencia,
 } from '@/lib/actions/filamentos'
@@ -596,7 +597,8 @@ function FilamentoCard({
   function handleDelete() {
     if (!confirm(`¿Eliminar "${fil.nombre}"?`)) return
     startTransition(async () => {
-      await deleteFilamento(fil.id)
+      const r = await deleteFilamento(fil.id)
+      if (r.error) { alert(r.error); return }
       onDelete()
     })
   }
@@ -2183,8 +2185,10 @@ function PedidosPendientesTab({ filamentosDisponibles }: { filamentosDisponibles
 
   function marcarEntregado(id: string) {
     setProcesando(id)
+    setError('')
     startTransition(async () => {
-      await updateEstadoPedidoFilamento(id, 'entregado')
+      const r = await updateEstadoPedidoFilamento(id, 'entregado')
+      if (r?.error) { setError(r.error); setProcesando(null); return }
       setPedidos(prev => prev.filter(p => p.id !== id))
       setProcesando(null)
     })
@@ -2233,6 +2237,7 @@ function PedidosPendientesTab({ filamentosDisponibles }: { filamentosDisponibles
       <div className="flex gap-2 flex-wrap">
         {(['pendiente', 'confirmado', 'cancelado'] as const).map((st) => {
           const count = pedidos.filter(p => p.estado === st).length
+          // Limpiar error al cambiar de tab
           const colors: Record<string, string> = {
             pendiente: 'bg-yellow-500 text-white border-yellow-500',
             confirmado: 'bg-green-600 text-white border-green-600',
@@ -2246,7 +2251,7 @@ function PedidosPendientesTab({ filamentosDisponibles }: { filamentosDisponibles
           return (
             <button
               key={st}
-              onClick={() => setSubtab(st)}
+              onClick={() => { setSubtab(st); setError('') }}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors capitalize ${
                 subtab === st ? colors[st] : `border-border text-muted-foreground ${inactiveHover[st]}`
               }`}
@@ -2822,6 +2827,10 @@ export default function FilamentosClient({ initialFilamentos, clientes = [] }: {
   const [filamentos, setFilamentos] = useState<Filamento[]>(initialFilamentos)
   const [showNuevo, setShowNuevo] = useState(false)
   const [showVentaGlobal, setShowVentaGlobal] = useState(false)
+  const [showAjustePrecios, setShowAjustePrecios] = useState(false)
+  const [ajusteDelta, setAjusteDelta] = useState('')
+  const [ajusteMsg, setAjusteMsg] = useState('')
+  const [ajustando, startAjuste] = useTransition()
   const [tab, setTab] = useState<'stock' | 'ventas' | 'clientes' | 'pedidos' | 'insumos' | 'demanda' | 'sugerencias'>('stock')
   const [sugerencias, setSugerencias] = useState<FilamentoSugerencia[] | null>(null)
   const [loadingSugs, setLoadingSugs] = useState(false)
@@ -2944,6 +2953,12 @@ export default function FilamentosClient({ initialFilamentos, clientes = [] }: {
         </div>
         <div className="flex items-center gap-2">
           <button
+            onClick={() => { setShowAjustePrecios(v => !v); setAjusteDelta(''); setAjusteMsg('') }}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg border border-border text-sm font-medium hover:bg-secondary transition-colors"
+          >
+            <TrendingUp size={14} /> Ajustar precios
+          </button>
+          <button
             onClick={() => setShowVentaGlobal(true)}
             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700 transition-colors"
           >
@@ -2957,6 +2972,51 @@ export default function FilamentosClient({ initialFilamentos, clientes = [] }: {
           </button>
         </div>
       </div>
+
+      {/* Panel ajuste masivo de precios */}
+      {showAjustePrecios && (
+        <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold">Ajuste masivo de precios</p>
+            <button onClick={() => setShowAjustePrecios(false)} className="text-muted-foreground hover:text-foreground"><X size={14} /></button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Suma o resta la misma cantidad a <strong>todos</strong> los filamentos. Usá número positivo para subir y negativo para bajar.
+          </p>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              value={ajusteDelta}
+              onChange={e => { setAjusteDelta(e.target.value); setAjusteMsg('') }}
+              placeholder="ej: 2000 ó -1000"
+              className="w-40 rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/20"
+            />
+            <span className="text-xs text-muted-foreground">$/kg</span>
+            <button
+              disabled={ajustando || !ajusteDelta || Number(ajusteDelta) === 0}
+              onClick={() => {
+                const delta = Number(ajusteDelta)
+                if (!Number.isFinite(delta) || delta === 0) return
+                if (!confirm(`¿Aplicar ${delta > 0 ? '+' : ''}$${delta.toLocaleString('es-AR')} a TODOS los filamentos?`)) return
+                startAjuste(async () => {
+                  const r = await ajustarPreciosFilamentos(delta)
+                  if (r.error) { setAjusteMsg(`Error: ${r.error}`); return }
+                  setAjusteMsg(`✓ ${r.actualizados} filamento${r.actualizados !== 1 ? 's' : ''} actualizados`)
+                  setAjusteDelta('')
+                  setFilamentos(prev => prev.map(f => ({ ...f, precio_kg: Math.max(1, f.precio_kg + delta) })))
+                })
+              }}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-foreground text-background text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-40"
+            >
+              {ajustando ? <Loader2 size={13} className="animate-spin" /> : <TrendingUp size={13} />}
+              Aplicar
+            </button>
+          </div>
+          {ajusteMsg && (
+            <p className={`text-xs font-medium ${ajusteMsg.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>{ajusteMsg}</p>
+          )}
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-2 flex-wrap">

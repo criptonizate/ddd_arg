@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { createServiceClient } from '@/lib/supabase/server'
+import { createServiceClient, createAnonClient } from '@/lib/supabase/server'
 import { getAdminUser } from './auth'
 
 export interface Insumo {
@@ -45,7 +45,7 @@ export interface InsumoPedido {
 // ── Público ──────────────────────────────────────────────────────────────────
 
 export async function getInsumosDisponibles(): Promise<Insumo[]> {
-  const supabase = createServiceClient()
+  const supabase = createAnonClient()
   const { data } = await supabase
     .from('insumos')
     .select('id, nombre, descripcion, categoria, precio_unitario, stock, unidad, imagen_url, imagen_url_2, imagen_url_3, activo')
