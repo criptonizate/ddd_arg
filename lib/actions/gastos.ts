@@ -1,6 +1,7 @@
 'use server'
 
 import { createServiceClient } from '@/lib/supabase/server'
+import { getAdminUser } from './auth'
 
 export interface GastoEntry {
   id: string
@@ -15,6 +16,7 @@ export interface GastoEntry {
 }
 
 export async function getGastos(): Promise<GastoEntry[]> {
+  await getAdminUser()
   const supabase = createServiceClient()
   const { data } = await supabase
     .from('gastos_personales')
@@ -24,6 +26,7 @@ export async function getGastos(): Promise<GastoEntry[]> {
 }
 
 export async function upsertGasto(entry: GastoEntry): Promise<void> {
+  await getAdminUser()
   const supabase = createServiceClient()
   await supabase
     .from('gastos_personales')
@@ -32,6 +35,7 @@ export async function upsertGasto(entry: GastoEntry): Promise<void> {
 
 export async function upsertGastos(entries: GastoEntry[]): Promise<void> {
   if (!entries.length) return
+  await getAdminUser()
   const supabase = createServiceClient()
   const now = new Date().toISOString()
   // Supabase upsert en lotes de 200 para no exceder límites
@@ -47,11 +51,13 @@ export async function upsertGastos(entries: GastoEntry[]): Promise<void> {
 }
 
 export async function deleteGasto(id: string): Promise<void> {
+  await getAdminUser()
   const supabase = createServiceClient()
   await supabase.from('gastos_personales').delete().eq('id', id)
 }
 
 export async function updateConceptFromDate(concept: string, amount: number, fromDate: string): Promise<void> {
+  await getAdminUser()
   const supabase = createServiceClient()
   const { data } = await supabase
     .from('gastos_personales')

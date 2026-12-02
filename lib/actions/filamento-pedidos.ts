@@ -979,6 +979,9 @@ export async function anularPedidoConfirmado(
   const r = result as { ok?: boolean; error?: string } | null
   if (!r?.ok) return { error: r?.error ?? 'No se pudo anular el pedido' }
 
+  const { revertirCoinsDePedido } = await import('./ddd-coins')
+  await revertirCoinsDePedido(pedidoId)
+
   await logAdminAction(admin, 'pedido_anulado', 'filamento_pedidos', pedidoId, { nota: notaFinal })
 
   revalidatePath('/admin/filamentos'); updateTag('filamentos')
@@ -1014,6 +1017,14 @@ export async function cancelarMiPedido(pedidoId: string): Promise<{ error?: stri
   await db.from('filamento_reservas').delete().eq('pedido_id', pedidoId)
   const { revertirCoinsDePedido } = await import('./ddd-coins')
   await revertirCoinsDePedido(pedidoId)
+
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://dddarg.com.ar'
+  void notifyAdmin({
+    emoji: '🚫',
+    titulo: 'Pedido cancelado por cliente',
+    detalle: `Pedido ${pedidoId.slice(0, 8)} cancelado por el cliente`,
+    url: `${siteUrl}/admin/filamentos`,
+  })
 
   revalidatePath('/cuenta')
   return {}

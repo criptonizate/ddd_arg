@@ -11,7 +11,7 @@ export const metadata = {
   description: 'Impresión 3D en Argentina. Filamentos, productos 3D y pedidos personalizados.',
 }
 
-export const revalidate = 300
+export const dynamic = 'force-dynamic'
 
 const getHomePreciosCacheados = unstable_cache(
   () => getFilamentosDisponibles(),

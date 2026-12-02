@@ -58,6 +58,7 @@ export async function getTransactions(params?: {
   hasta?: string
   tipo?: 'ingreso' | 'egreso'
 }) {
+  await getAdminUser()
   const supabase = createServiceClient()
   let query = supabase
     .from('transactions')
@@ -103,6 +104,7 @@ export async function getBalance(desde?: string, hasta?: string) {
 
 // Dashboard stats
 export async function getDashboardStats(params?: { desde?: string; hasta?: string }) {
+  await getAdminUser()
   const supabase = createServiceClient()
 
   const now = new Date()
@@ -228,6 +230,7 @@ export interface CajaSnapshot {
 }
 
 export async function getCajaSnapshot(): Promise<CajaSnapshot> {
+  await getAdminUser()
   const supabase = createServiceClient()
   const hoy = new Date()
   const primerDiaMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString().split('T')[0]

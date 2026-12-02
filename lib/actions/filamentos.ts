@@ -6,6 +6,11 @@ import { getAdminUser } from './auth'
 import type { Material, Filamento, FilamentoMovimiento } from '@/lib/filamentos-helpers'
 import { notifyAdmin } from '@/lib/telegram'
 
+function invalidarCatalogoFilamentos() {
+  revalidatePath('/admin/filamentos')
+  updateTag('filamentos')
+}
+
 // ── Filamentos ────────────────────────────────────────────────────────────────
 
 export async function getFilamentos(): Promise<Filamento[]> {
@@ -67,7 +72,7 @@ export async function createFilamento(data: {
     .select()
     .single()
   if (error) return { error: error.message }
-  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  invalidarCatalogoFilamentos()
   return { filamento: row as Filamento }
 }
 
@@ -79,7 +84,7 @@ export async function updateFilamento(
   const supabase = createServiceClient()
   const { error } = await supabase.from('filamentos').update(data).eq('id', id)
   if (error) return { error: error.message }
-  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  invalidarCatalogoFilamentos()
   return {}
 }
 
@@ -90,14 +95,14 @@ export async function deleteFilamento(id: string): Promise<{ error?: string }> {
   const { count } = await supabase
     .from('filamento_pedidos')
     .select('id', { count: 'exact', head: true })
-    .contains('items', JSON.stringify([{ filamento_id: id }]))
+    .contains('items', [{ filamento_id: id }])
     .in('estado', ['pendiente', 'confirmado'])
   if (count && count > 0) {
     return { error: `No se puede eliminar: hay ${count} pedido(s) activo(s) con este filamento` }
   }
   const { error } = await supabase.from('filamentos').delete().eq('id', id)
   if (error) return { error: error.message }
-  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  invalidarCatalogoFilamentos()
   return {}
 }
 
@@ -152,7 +157,7 @@ export async function registrarCompra(
     .single()
   if (updErr) return { error: updErr.message }
 
-  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  invalidarCatalogoFilamentos()
   return { movimiento: mov as FilamentoMovimiento, filamento: updated as Filamento }
 }
 
@@ -186,11 +191,11 @@ export async function deleteMovimiento(
       .eq('id', filamentoId)
       .select()
       .single()
-    revalidatePath('/admin/filamentos'); updateTag('filamentos')
+    invalidarCatalogoFilamentos()
     return { filamento: updated as Filamento }
   }
 
-  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  invalidarCatalogoFilamentos()
   return {}
 }
 
@@ -306,7 +311,7 @@ export async function registrarVentaFilamento(
     .eq('id', filamentoId)
     .single()
 
-  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  invalidarCatalogoFilamentos()
   return { venta: row as VentaFilamento, filamento: (updated ?? undefined) as Filamento | undefined }
 }
 
@@ -353,7 +358,7 @@ export async function descontarUsoPropioFilamento(
     .single()
   if (updErr) return { error: updErr.message }
 
-  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  invalidarCatalogoFilamentos()
   return { filamento: updated as Filamento }
 }
 
@@ -515,7 +520,7 @@ export async function editarClienteVenta(
     .update({ cliente: cliente.trim(), user_id: userId })
     .eq('id', ventaId)
   if (error) return { error: error.message }
-  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  invalidarCatalogoFilamentos()
   return {}
 }
 
@@ -543,17 +548,21 @@ export async function deleteVentaFilamento(
   if (delErr) return { error: delErr.message }
 
   if (actual) {
+    await supabase.rpc('restaurar_stock_filamento_atomico', {
+      p_filamento_id: filamentoId,
+      p_gramos: gramos,
+      p_rollos: 0,
+    })
     const { data: updated } = await supabase
       .from('filamentos')
-      .update({ gramos_sueltos: (actual.gramos_sueltos ?? 0) + gramos })
-      .eq('id', filamentoId)
       .select()
+      .eq('id', filamentoId)
       .single()
-    revalidatePath('/admin/filamentos'); updateTag('filamentos')
+    invalidarCatalogoFilamentos()
     return { filamento: updated as Filamento }
   }
 
-  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  invalidarCatalogoFilamentos()
   return {}
 }
 
@@ -815,7 +824,7 @@ export async function toggleOcultoFilamento(id: string, oculto: boolean): Promis
   const supabase = createServiceClient()
   const { error } = await supabase.from('filamentos').update({ oculto }).eq('id', id)
   if (error) return { error: error.message }
-  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  invalidarCatalogoFilamentos()
   revalidatePath('/filamentos')
   return {}
 }
@@ -924,7 +933,7 @@ export async function pedirColor(data: { color: string; nota?: string }): Promis
   })
   if (error) return { error: 'No se pudo enviar el pedido' }
   revalidatePath('/cuenta')
-  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  invalidarCatalogoFilamentos()
   return {}
 }
 
@@ -995,7 +1004,7 @@ export async function notificarSugerenciaDisponible(id: string): Promise<{ error
     .eq('id', id)
   if (error) return { error: error.message }
 
-  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  invalidarCatalogoFilamentos()
   revalidatePath('/cuenta')
 
   // Enviar email al cliente — en background, no fallar si falla
@@ -1029,7 +1038,7 @@ export async function descartarSugerencia(id: string): Promise<{ error?: string 
     .update({ estado: 'descartado', respondido_at: new Date().toISOString(), leido: true })
     .eq('id', id)
   if (error) return { error: error.message }
-  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  invalidarCatalogoFilamentos()
   revalidatePath('/cuenta')
   return {}
 }
@@ -1044,7 +1053,7 @@ export async function ajustarPreciosFilamentos(
   const supabase = createServiceClient()
   const { data, error } = await supabase.rpc('ajustar_precios_filamentos', { p_delta: delta })
   if (error) return { error: error.message }
-  revalidatePath('/admin/filamentos'); updateTag('filamentos')
+  invalidarCatalogoFilamentos()
   revalidatePath('/filamentos')
   revalidatePath('/')
   return { actualizados: (data as number) ?? 0 }

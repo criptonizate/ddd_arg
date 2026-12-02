@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, updateTag } from 'next/cache'
 import { createServiceClient, createAnonClient } from '@/lib/supabase/server'
 import { getAdminUser } from './auth'
 
@@ -139,6 +139,7 @@ export async function createInsumo(data: {
   if (error) return { error: error.message }
   revalidatePath('/admin/insumos')
   revalidatePath('/insumos')
+  updateTag('insumos')
   return { insumo: row as Insumo }
 }
 
@@ -166,6 +167,7 @@ export async function updateInsumo(
   if (error) return { error: error.message }
   revalidatePath('/admin/insumos')
   revalidatePath('/insumos')
+  updateTag('insumos')
   return {}
 }
 
@@ -176,6 +178,7 @@ export async function deleteInsumo(id: string): Promise<{ error?: string }> {
   if (error) return { error: error.message }
   revalidatePath('/admin/insumos')
   revalidatePath('/insumos')
+  updateTag('insumos')
   return {}
 }
 

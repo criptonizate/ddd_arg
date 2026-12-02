@@ -1,3 +1,4 @@
+import { unstable_cache } from 'next/cache'
 import { getInsumosDisponibles } from '@/lib/actions/insumos'
 import { createClient } from '@/lib/supabase/server'
 import InsumosShop from '@/components/store/InsumosShop'
@@ -5,10 +6,16 @@ import InsumosShop from '@/components/store/InsumosShop'
 export const metadata = { title: 'Insumos — DDD ARG' }
 export const dynamic = 'force-dynamic'
 
+const getInsumosCacheados = unstable_cache(
+  () => getInsumosDisponibles(),
+  ['insumos-disponibles'],
+  { tags: ['insumos'], revalidate: 300 },
+)
+
 export default async function InsumosPage() {
   const supabase = await createClient()
   const [insumos, { data: { user } }] = await Promise.all([
-    getInsumosDisponibles(),
+    getInsumosCacheados(),
     supabase.auth.getUser(),
   ])
 
