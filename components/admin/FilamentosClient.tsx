@@ -631,7 +631,7 @@ function FilamentoCard({
     setVentaCliente('')
     setVentaClienteSearch('')
     setVentaClienteKgMes(null)
-    setVentaPrecioKg('24000')
+    setVentaPrecioKg(String(fil.precio_kg))
   }
 
   async function handleCrearCliente() {

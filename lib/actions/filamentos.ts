@@ -566,6 +566,7 @@ export async function getFilamentosAgotados(): Promise<Filamento[]> {
     .select('id, nombre, marca, tipo, material, color, rollos_cerrados, gramos_sueltos, peso_rollo_gr, imagen_url, imagen_url_2, imagen_url_3')
     .eq('rollos_cerrados', 0)
     .lte('gramos_sueltos', 100)
+    .eq('oculto', false)
     .order('material')
     .order('color')
   return (data ?? []).map((f: any) => ({ ...f, gramos_reservados: 0 })) as Filamento[]

@@ -363,6 +363,14 @@ export async function updateEstadoPedidoFilamento(
   await getAdminUser()
   if (nota && nota.length > 500) return { error: 'La nota no puede superar los 500 caracteres' }
   const supabase = createServiceClient()
+  // Protección: leer el estado ANTES del UPDATE para detectar confirmado→cancelado sin restaurar stock
+  if (estado === 'cancelado') {
+    const { data: pedidoActual } = await supabase
+      .from('filamento_pedidos').select('estado').eq('id', id).single()
+    if (pedidoActual?.estado === 'confirmado') {
+      return { error: 'No se puede cancelar un pedido confirmado. Usá "Anular pedido" para restaurar el stock correctamente.' }
+    }
+  }
   const { error } = await supabase
     .from('filamento_pedidos')
     .update({ estado, ...(nota !== undefined ? { nota } : {}), updated_at: new Date().toISOString() })
@@ -370,13 +378,6 @@ export async function updateEstadoPedidoFilamento(
   if (error) return { error: error.message }
   // Al cancelar, liberar la reserva de stock y revertir cualquier coin del pedido
   if (estado === 'cancelado') {
-    // Protección: si el pedido estaba confirmado, el stock ya fue descontado
-    // y solo debe restaurarse via anularPedidoConfirmado (que usa los RPCs correctos)
-    const { data: pedidoActual } = await supabase
-      .from('filamento_pedidos').select('estado').eq('id', id).single()
-    if (pedidoActual?.estado === 'confirmado') {
-      return { error: 'No se puede cancelar un pedido confirmado. Usá "Anular pedido" para restaurar el stock correctamente.' }
-    }
     await supabase.from('filamento_reservas').delete().eq('pedido_id', id)
     const { revertirCoinsDePedido } = await import('./ddd-coins')
     await revertirCoinsDePedido(id)
