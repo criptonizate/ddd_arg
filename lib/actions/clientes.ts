@@ -97,7 +97,7 @@ export async function getClientes(): Promise<ClienteStats[]> {
       totalPendiente,
       ultimaCompra: fechas[0] ?? null,
     }
-  }).sort((a: ClienteStats, b: ClienteStats) => b.totalGastado - a.totalGastado) as ClienteStats[]
+  }).sort((a, b) => b.totalGastado - a.totalGastado) as ClienteStats[]
 }
 
 export async function getCliente(id: string): Promise<ClienteDetalle | null> {
