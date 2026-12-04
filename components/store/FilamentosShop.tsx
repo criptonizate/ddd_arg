@@ -919,7 +919,7 @@ function GrupoColoresModal({
 // ── Componente tarjeta de filamento ───────────────────────────────────────────
 
 function FilamentoCard({
-  f, enCart, onAdd, onSetRollos, precioUnitario, descuento, index,
+  f, enCart, onAdd, onSetRollos, precioUnitario, descuento, index, showMarca = false,
 }: {
   f: Filamento
   enCart: number
@@ -928,6 +928,7 @@ function FilamentoCard({
   precioUnitario: number
   descuento: number
   index: number
+  showMarca?: boolean
 }) {
   const disponible = maxKg(f)
   const enMax = enCart >= disponible
@@ -1089,8 +1090,17 @@ function FilamentoCard({
 
       {/* ── Información ── */}
       <div className="p-3.5 flex flex-col gap-2.5">
-        <p className="font-bold text-sm leading-tight">{colorEnEs(f.color)}</p>
-        <p className="text-xs text-muted-foreground leading-tight -mt-1.5">{f.nombre}</p>
+        {showMarca ? (
+          <>
+            <p className="font-bold text-sm leading-tight">{f.marca} <span className="font-normal text-muted-foreground">{f.material}</span></p>
+            <p className="text-xs text-muted-foreground leading-tight -mt-1.5">{colorEnEs(f.color)}</p>
+          </>
+        ) : (
+          <>
+            <p className="font-bold text-sm leading-tight">{colorEnEs(f.color)}</p>
+            <p className="text-xs text-muted-foreground leading-tight -mt-1.5">{f.nombre}</p>
+          </>
+        )}
 
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -2271,75 +2281,102 @@ export default function FilamentosShop({
             </div>
           )}
 
-          {/* Grid de grupos (marca + material). Dentro del grupo se abre el modal con todos los colores. */}
-          {(() => {
-            // Un filamento individual es "especial" si su nombre o color menciona fibra de carbono
-            const esFibraCarbono = (f: Filamento) => {
-              const n = (f.nombre + ' ' + f.color).toLowerCase()
-              return n.includes('carbon') || n.includes('fibra')
-            }
-
-            // Dividir grupos: si un grupo tiene filamentos especiales Y normales, se parte en dos
-            type FilamentoGrupo = typeof grupos.activos[number]
-            const normales: FilamentoGrupo[] = []
-            const especiales: FilamentoGrupo[] = []
-
-            for (const g of grupos.activos) {
-              const fils_especiales = g.filamentos.filter(esFibraCarbono)
-              const fils_normales   = g.filamentos.filter(f => !esFibraCarbono(f))
-
-              if (fils_normales.length > 0) {
-                normales.push(fils_especiales.length === 0 ? g : { ...g, filamentos: fils_normales })
+          {/* Grid — vista por color (filamentos individuales con stock) o por grupo (marca+material) */}
+          {colorFilter ? (
+            // ── Vista por color: cards individuales, solo con stock ──────────
+            filtered.length === 0 ? (
+              <div className="text-center py-16 text-muted-foreground">
+                <p className="text-4xl mb-3">🎨</p>
+                <p className="font-medium">Sin {colorFilter} disponible ahora</p>
+                <button
+                  onClick={() => setColorFilter('')}
+                  className="mt-3 text-sm text-orange-600 underline"
+                >
+                  Ver todos los colores
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
+                {filtered.map((f, i) => (
+                  <FilamentoCard
+                    key={f.id}
+                    f={f}
+                    enCart={getCartRollos(f.id)}
+                    onAdd={() => addToCart(f)}
+                    onSetRollos={n => setRollos(f.id, n)}
+                    precioUnitario={(f.precio_kg ?? precioDefault) - descuento}
+                    descuento={descuento}
+                    index={i}
+                    showMarca
+                  />
+                ))}
+              </div>
+            )
+          ) : (
+            // ── Vista por grupo (marca + material) ───────────────────────────
+            (() => {
+              const esFibraCarbono = (f: Filamento) => {
+                const n = (f.nombre + ' ' + f.color).toLowerCase()
+                return n.includes('carbon') || n.includes('fibra')
               }
-              if (fils_especiales.length > 0) {
-                especiales.push({ ...g, key: g.key + '||cf', filamentos: fils_especiales })
+
+              type FilamentoGrupo = typeof grupos.activos[number]
+              const normales: FilamentoGrupo[] = []
+              const especiales: FilamentoGrupo[] = []
+
+              for (const g of grupos.activos) {
+                const fils_especiales = g.filamentos.filter(esFibraCarbono)
+                const fils_normales   = g.filamentos.filter(f => !esFibraCarbono(f))
+
+                if (fils_normales.length > 0) {
+                  normales.push(fils_especiales.length === 0 ? g : { ...g, filamentos: fils_normales })
+                }
+                if (fils_especiales.length > 0) {
+                  especiales.push({ ...g, key: g.key + '||cf', filamentos: fils_especiales })
+                }
               }
-            }
 
-            if (grupos.activos.length === 0 && grupos.agotados.length === 0) {
-              return (
-                <div className="text-center py-20 text-muted-foreground">
-                  <p className="text-4xl mb-3">🔍</p>
-                  <p className="font-medium">Sin resultados</p>
-                  <button onClick={() => { setSearch(''); setMatFilter(''); setMarcaFilter(''); setColorFilter('') }}
-                    className="mt-3 text-sm text-orange-600 underline">Limpiar filtros</button>
-                </div>
-              )
-            }
-
-            return (
-              <div className="space-y-6">
-                {normales.length > 0 && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
-                    {normales.map(g => (
-                      <FilamentoGrupoCard key={g.key} grupo={g} cart={cart} onOpen={() => setGrupoAbierto(g)} onAddColor={addToCart} addCooldown={addCooldown} precioDefault={precioDefault} />
-                    ))}
+              if (grupos.activos.length === 0 && grupos.agotados.length === 0) {
+                return (
+                  <div className="text-center py-20 text-muted-foreground">
+                    <p className="text-4xl mb-3">🔍</p>
+                    <p className="font-medium">Sin resultados</p>
+                    <button onClick={() => { setSearch(''); setMatFilter(''); setMarcaFilter(''); setColorFilter('') }}
+                      className="mt-3 text-sm text-orange-600 underline">Limpiar filtros</button>
                   </div>
-                )}
+                )
+              }
 
-                {especiales.length > 0 && (
-                  <div>
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="h-px flex-1 bg-border" />
-                      <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground px-2 py-1 rounded-full border border-border bg-secondary">
-                        ⚡ Materiales técnicos especiales
-                      </span>
-                      <div className="h-px flex-1 bg-border" />
-                    </div>
+              return (
+                <div className="space-y-6">
+                  {normales.length > 0 && (
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
-                      {especiales.map(g => (
+                      {normales.map(g => (
                         <FilamentoGrupoCard key={g.key} grupo={g} cart={cart} onOpen={() => setGrupoAbierto(g)} onAddColor={addToCart} addCooldown={addCooldown} precioDefault={precioDefault} />
                       ))}
                     </div>
-                  </div>
-                )}
-              </div>
-            )
-          })()}
+                  )}
 
-          {/* Grupos totalmente sin stock: ocultos de la vista principal.
-              Dentro de cada grupo activo, los colores sin stock se siguen viendo
-              con tachado en el modal (y mantienen el botón "Avisame"). */}
+                  {especiales.length > 0 && (
+                    <div>
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className="h-px flex-1 bg-border" />
+                        <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground px-2 py-1 rounded-full border border-border bg-secondary">
+                          ⚡ Materiales técnicos especiales
+                        </span>
+                        <div className="h-px flex-1 bg-border" />
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
+                        {especiales.map(g => (
+                          <FilamentoGrupoCard key={g.key} grupo={g} cart={cart} onOpen={() => setGrupoAbierto(g)} onAddColor={addToCart} addCooldown={addCooldown} precioDefault={precioDefault} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })()
+          )}
         </div>
       </div>
 
