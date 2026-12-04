@@ -1594,6 +1594,18 @@ export default function FilamentosShop({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [localFilamentos, matFilter])
 
+  const colorCounts = useMemo(() => {
+    const base = matFilter ? localFilamentos.filter(f => f.material === matFilter) : localFilamentos
+    const result: Record<string, number> = {}
+    for (const g of COLOR_GRUPOS) {
+      result[g.label] = base.filter(f =>
+        g.keywords.some(k => f.color.toLowerCase().includes(k)) && maxKg(f) > 0
+      ).length
+    }
+    return result
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localFilamentos, matFilter])
+
   const normalizeStr = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
   const applyFilters = (list: Filamento[]) => {
@@ -2000,39 +2012,6 @@ export default function FilamentosShop({
         </div>
       </div>
 
-      {/* Color */}
-      {coloresDisponibles.length > 0 && (
-        <div role="group" aria-label="Filtrar por color">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2">Color</p>
-          <div className="flex flex-wrap gap-2">
-            {coloresDisponibles.map(g => {
-              const active = colorFilter === g.label
-              return (
-                <button
-                  key={g.label}
-                  type="button"
-                  onClick={() => setColorFilter(active ? '' : g.label)}
-                  title={g.label}
-                  aria-pressed={active}
-                  className="flex items-center gap-1.5 text-xs px-3 py-2 min-h-[44px] rounded-full border transition-all"
-                  style={active
-                    ? { backgroundColor: g.css + '33', borderColor: g.css, color: 'var(--foreground)', fontWeight: 600 }
-                    : { borderColor: 'var(--border)', color: 'var(--muted-foreground)' }
-                  }
-                >
-                  <span
-                    className="w-3 h-3 rounded-full shrink-0 border border-black/10"
-                    style={{ backgroundColor: g.css }}
-                    aria-hidden="true"
-                  />
-                  {g.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
       {/* Marca */}
       <div role="group" aria-label="Filtrar por marca">
         <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2">Marca</p>
@@ -2223,6 +2202,74 @@ export default function FilamentosShop({
               </p>
             )}
           </div>
+
+          {/* ── Color quick-filter bar ─────────────────────────────── */}
+          {coloresDisponibles.length > 1 && (
+            <div className="mb-5" role="group" aria-label="Filtrar por color">
+              <div
+                className="flex gap-4 overflow-x-auto"
+                style={{ scrollbarWidth: 'none', paddingBottom: 4 }}
+              >
+                {/* "Todos" — limpiar filtro de color */}
+                <button
+                  type="button"
+                  onClick={() => setColorFilter('')}
+                  aria-pressed={!colorFilter}
+                  className="shrink-0 flex flex-col items-center gap-1.5 select-none focus:outline-none"
+                >
+                  <span
+                    className={`w-11 h-11 rounded-full flex items-center justify-center text-[11px] font-black border-2 transition-all ${
+                      !colorFilter
+                        ? 'border-orange-400 scale-110'
+                        : 'border-border hover:scale-105 text-muted-foreground'
+                    }`}
+                    style={{ backgroundColor: !colorFilter ? 'oklch(0.22 0.04 60 / 25%)' : 'oklch(0.26 0.005 264)', color: !colorFilter ? '#fb923c' : undefined }}
+                  >
+                    Todos
+                  </span>
+                  <span className={`text-[10px] leading-tight text-center ${!colorFilter ? 'text-orange-400 font-semibold' : 'text-muted-foreground'}`}>
+                    {filtered.length}
+                  </span>
+                </button>
+
+                {coloresDisponibles.map(g => {
+                  const active = colorFilter === g.label
+                  const isWhite = g.label === 'Blanco'
+                  const cnt = colorCounts[g.label] ?? 0
+                  return (
+                    <button
+                      key={g.label}
+                      type="button"
+                      onClick={() => setColorFilter(active ? '' : g.label)}
+                      aria-pressed={active}
+                      title={`${g.label}${cnt > 0 ? ` (${cnt})` : ''}`}
+                      className="shrink-0 flex flex-col items-center gap-1.5 select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:rounded-full"
+                    >
+                      <span
+                        className="w-11 h-11 rounded-full block transition-all"
+                        style={{
+                          backgroundColor: g.css,
+                          border: active
+                            ? '3px solid #f97316'
+                            : isWhite
+                              ? '2px solid var(--border)'
+                              : '2px solid rgba(0,0,0,0.15)',
+                          transform: active ? 'scale(1.18)' : undefined,
+                          boxShadow: active ? '0 0 0 3px rgba(249,115,22,0.3)' : undefined,
+                        }}
+                      />
+                      <span className={`text-[10px] leading-tight text-center max-w-[44px] ${
+                        active ? 'text-foreground font-semibold' : 'text-muted-foreground'
+                      }`}>
+                        {g.label}
+                        {cnt > 0 && <span className="block text-[9px] opacity-70">{cnt}</span>}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Grid de grupos (marca + material). Dentro del grupo se abre el modal con todos los colores. */}
           {(() => {
