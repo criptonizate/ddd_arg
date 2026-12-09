@@ -269,6 +269,24 @@
 .dark input, .dark select, .dark textarea {
   color-scheme: dark;
 }
+/* ── Badges de material con animación ───────────────────────────────────── */
+@keyframes pla-glow {
+  0%, 100% { box-shadow: 0 0 0 0 #22c55e55, 0 0 6px 1px #22c55e33; }
+  50%       { box-shadow: 0 0 0 3px #22c55e22, 0 0 10px 3px #22c55e55; }
+}
+@keyframes petg-shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position:  200% center; }
+}
+.mat-badge-pla {
+  animation: pla-glow 2.4s ease-in-out infinite;
+}
+.mat-badge-petg {
+  background: linear-gradient(90deg, #2563eb 0%, #3b82f6 40%, #60a5fa 50%, #3b82f6 60%, #2563eb 100%);
+  background-size: 300% 100%;
+  animation: petg-shimmer 2.8s linear infinite;
+}
+
 /* ── Accesibilidad: respetar prefers-reduced-motion (WCAG 2.3.3) ─────────── */
 /* Reduce o elimina animaciones/transiciones para usuarios con el ajuste
    activado (problema vestibular, mareos, etc.). Aplica global, por encima de

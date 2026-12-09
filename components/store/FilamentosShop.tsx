@@ -336,6 +336,24 @@ const MAT_COLORS: Record<string, string> = {
   PLA:  '#22c55e', PETG: '#3b82f6', TPU: '#a855f7', ABS: '#f97316', ASA: '#eab308',
 }
 
+const MAT_BADGE_CLASS: Record<string, string> = {
+  PLA:  'mat-badge-pla',
+  PETG: 'mat-badge-petg',
+}
+
+function MatBadge({ material, className = '' }: { material: string; className?: string }) {
+  const anim = MAT_BADGE_CLASS[material] ?? ''
+  const bg = MAT_COLORS[material] ?? '#94a3b8'
+  return (
+    <span
+      className={`text-xs font-black px-2 py-0.5 rounded-full inline-flex items-center gap-0.5 ${anim} ${className}`}
+      style={anim ? { color: '#fff' } : { backgroundColor: bg, color: '#fff' }}
+    >
+      {material}
+    </span>
+  )
+}
+
 const MAT_INFO: Record<string, string> = {
   PLA:  'Fácil de imprimir. Ideal para prototipos y decoración. No tolera altas temperaturas.',
   PETG: 'Resistente y flexible. Tolera algo de calor. Bueno para piezas funcionales.',
@@ -610,12 +628,7 @@ function FilamentoGrupoCard({
         )}
 
         {/* Material badge arriba izq */}
-        <span
-          className="absolute top-2.5 left-2.5 text-xs font-black px-2 py-0.5 rounded-full"
-          style={{ backgroundColor: MAT_COLORS[grupo.material] ?? '#94a3b8', color: '#fff' }}
-        >
-          {grupo.material}
-        </span>
+        <MatBadge material={grupo.material} className="absolute top-2.5 left-2.5" />
       </div>
 
       <div className="p-3.5 flex flex-col gap-2">
@@ -1120,8 +1133,8 @@ function FilamentoCard({
           <div className="relative shrink-0">
             <button
               type="button"
-              className="text-xs font-black px-2.5 py-1 rounded-full inline-flex items-center gap-0.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-400"
-              style={{ backgroundColor: MAT_COLORS[f.material] ?? '#94a3b8', color: '#fff' }}
+              className={`text-xs font-black px-2.5 py-1 rounded-full inline-flex items-center gap-0.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-400 ${MAT_BADGE_CLASS[f.material] ?? ''}`}
+              style={MAT_BADGE_CLASS[f.material] ? { color: '#fff' } : { backgroundColor: MAT_COLORS[f.material] ?? '#94a3b8', color: '#fff' }}
               onMouseEnter={() => setShowMatInfo(true)}
               onMouseLeave={() => setShowMatInfo(false)}
               onClick={(e) => { e.stopPropagation(); setShowMatInfo(v => !v) }}
