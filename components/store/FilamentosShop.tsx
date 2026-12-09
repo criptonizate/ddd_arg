@@ -1156,15 +1156,32 @@ function FilamentoCard({
             </button>
             {showMatInfo && MAT_INFO[f.material] && (
               <>
-                {/* Click fuera para cerrar en mobile (sin hover) */}
+                {/* Backdrop — cierra al tocar fuera */}
                 <div className="fixed inset-0 z-[19]" onClick={(e) => { e.stopPropagation(); setShowMatInfo(false) }} aria-hidden="true" />
+                {/* Mobile: panel fijo centrado en la parte inferior. Desktop: popup flotante arriba del botón. */}
                 <div
                   role="tooltip"
-                  className="absolute bottom-full right-0 mb-1.5 w-56 text-xs leading-snug bg-popover border border-border rounded-xl px-3 py-2.5 shadow-xl z-20 text-left font-normal"
+                  className="
+                    fixed bottom-6 left-4 right-4 z-20
+                    sm:absolute sm:bottom-full sm:right-0 sm:left-auto sm:top-auto sm:w-56 sm:mb-1.5
+                    text-xs leading-snug bg-popover border border-border rounded-2xl px-4 py-3 shadow-2xl text-left font-normal
+                  "
                   style={{ color: 'oklch(0.85 0.005 264)' }}
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  <strong className="block mb-1" style={{ color: 'oklch(0.95 0 0)' }}>{f.material}</strong>
-                  {MAT_INFO[f.material]}
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <span
+                      className={`text-xs font-black px-2 py-0.5 rounded-full ${MAT_BADGE_CLASS[f.material] ?? ''}`}
+                      style={MAT_BADGE_CLASS[f.material] ? { color: '#fff' } : { backgroundColor: MAT_COLORS[f.material] ?? '#94a3b8', color: '#fff' }}
+                    >{f.material}</span>
+                    <strong className="text-sm" style={{ color: 'oklch(0.95 0 0)' }}>¿Qué es?</strong>
+                  </div>
+                  <p>{MAT_INFO[f.material]}</p>
+                  <button
+                    className="sm:hidden mt-3 w-full text-center text-xs font-semibold py-2 rounded-xl border border-border"
+                    style={{ color: 'oklch(0.70 0.006 264)' }}
+                    onClick={(e) => { e.stopPropagation(); setShowMatInfo(false) }}
+                  >Cerrar</button>
                 </div>
               </>
             )}
