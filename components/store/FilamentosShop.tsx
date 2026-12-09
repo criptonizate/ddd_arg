@@ -839,7 +839,17 @@ function GrupoColoresModal({
                   {sinStock ? (
                     <p className="text-xs text-muted-foreground">Sin stock</p>
                   ) : disponible <= 3 ? (
-                    <p className="text-xs font-semibold" style={{ color: '#ea580c' }}>🔥 Últimas unidades</p>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-semibold" style={{ color: '#ea580c' }}>🔥 Últimas unidades</span>
+                      {descuento > 0 ? (
+                        <span className="text-xs">
+                          <span className="line-through text-muted-foreground mr-1">{fmtARS(precioBase)}</span>
+                          <span className="font-semibold" style={{ color: '#4ade80' }}>{fmtARS(precio)}/kg</span>
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">{fmtARS(precio)}/kg</span>
+                      )}
+                    </div>
                   ) : descuento > 0 ? (
                     <p className="text-xs">
                       <span className="line-through text-muted-foreground mr-1">{fmtARS(precioBase)}</span>
