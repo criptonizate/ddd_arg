@@ -1314,7 +1314,7 @@ export default function FilamentosShop({
   // abre el checkout. Un retry del mismo intento (misma apertura) reusa el key
   // para que el server deduplique vía filamento_pedidos_idempotency_key_uq.
   const [idempotencyKey, setIdempotencyKey] = useState<string>(generarIdempotencyKey)
-  const [pedidoSnapshot, setPedidoSnapshot] = useState<{ items: (typeof cart[0] & { precioUnitario: number })[]; kg: number; subtotal: number; descuento: number; descLabel: string } | null>(null)
+  const [pedidoSnapshot, setPedidoSnapshot] = useState<{ items: (typeof cart[0] & { precioUnitario: number })[]; kg: number; subtotal: number; descuento: number; descLabel: string; descuentoCoins: number; puntosCanjeados: number } | null>(null)
   const [isPending, startTransition] = useTransition()
   const [localFilamentos, setLocalFilamentos] = useState(filamentos)
   // Re-sincronizar cuando el server devuelve stock actualizado (otro cliente compró, admin cambió precio, etc).
@@ -1924,19 +1924,25 @@ export default function FilamentosShop({
     const snap = pedidoSnapshot
     if (!snap) return
     const itemLines = snap.items.map(i =>
-      `  - ${i.rollos} kg de ${i.filamento.color} (${i.filamento.material} ${i.filamento.marca})`
+      `  • ${i.rollos} kg ${colorEnEs(i.filamento.color)} — ${i.filamento.material} ${i.filamento.marca} → ${fmtARS(i.precioUnitario * i.rollos)}`
     )
+    const subtotalBruto = snap.items.reduce((s, i) => s + i.rollos * (i.filamento.precio_kg ?? precioDefault), 0)
+    const totalFinal = Math.max(0, snap.subtotal - snap.descuentoCoins)
     const lines = [
       `Hola, soy ${clienteNombre}!`,
-      `Hice el pedido N° ${numero} desde la web.`,
+      `Hice el pedido N°${numero} desde la web.`,
       ``,
       `*Detalle:*`,
       ...itemLines,
       ``,
-      `*Total: ${fmtARS(snap.subtotal)}*`,
-      snap.descuento > 0 ? `Descuento por volumen aplicado: -${fmtARS(snap.descuento)}/kg` : null,
+      snap.descuento > 0 ? `Precio lista: ${fmtARS(subtotalBruto)}` : null,
+      snap.descuento > 0 ? `Descuento membresía (${snap.descLabel}): -${fmtARS(snap.descuento)}/kg` : null,
+      snap.descuento > 0 ? `Subtotal: ${fmtARS(snap.subtotal)}` : null,
+      snap.descuentoCoins > 0 ? `DDD Coins canjeados (${snap.puntosCanjeados} pts): -${fmtARS(snap.descuentoCoins)}` : null,
       ``,
-      `Quedo esperando confirmacion para coordinar el pago y la entrega.`,
+      `*Total a pagar: ${fmtARS(totalFinal)}*`,
+      ``,
+      `Quedo esperando confirmación para coordinar el pago y la entrega.`,
     ].filter(Boolean).join('\n')
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines)}`, '_blank')
   }
@@ -1998,7 +2004,8 @@ export default function FilamentosShop({
             if (clienteTelefono.trim()) localStorage.setItem('ddd_guest_telefono', clienteTelefono.trim())
           } catch { /* noop */ }
         }
-        setPedidoSnapshot({ items: cart.map(i => ({ ...i, precioUnitario: (i.filamento.precio_kg ?? precioDefault) - descuento })), kg: totalKg, subtotal, descuento, descLabel })
+        const descuentoCoins = puntosACanjear > 0 ? (puntosACanjear / PUNTOS_POR_CANJE) * PESOS_POR_CANJE : 0
+        setPedidoSnapshot({ items: cart.map(i => ({ ...i, precioUnitario: (i.filamento.precio_kg ?? precioDefault) - descuento })), kg: totalKg, subtotal, descuento, descLabel, descuentoCoins, puntosCanjeados: puntosACanjear })
         setPedidoNumero(result.numero!); setCheckoutStep('done'); setCart([]); setShowCart(false)
         // Item 5 — Limpiar carrito en DB
         import('@/lib/actions/filamentos').then(({ limpiarCarritoUsuario }) => limpiarCarritoUsuario())
