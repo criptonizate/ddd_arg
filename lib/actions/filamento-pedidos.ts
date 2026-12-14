@@ -261,7 +261,7 @@ export async function getFilamentoPedidos(estado?: string): Promise<FilamentoPed
     // numero_cliente + membresía actual del cliente (bulk, para no hacer N+1)
     const [{ data: profiles }, { data: pedidosHistorial }, { data: ventasHistorial }, { data: trials }, { data: extensionesData }, { data: coinsRows }] = await Promise.all([
       supabase.from('user_profiles').select('user_id, numero_cliente').in('user_id', userIds),
-      supabase.from('filamento_pedidos').select('user_id, updated_at, total_rollos').in('user_id', userIds).in('estado', ['confirmado', 'entregado']),
+      supabase.from('filamento_pedidos').select('user_id, created_at, total_rollos').in('user_id', userIds).in('estado', ['confirmado', 'entregado']),
       // IMPORTANTE: excluir ventas con pedido_id — esas son copia de un pedido web
       // que ya se contabiliza por `filamento_pedidos`. Si no filtramos, se suman doble.
       supabase.from('filamento_ventas').select('user_id, fecha, gramos').in('user_id', userIds).is('pedido_id', null),
@@ -283,7 +283,7 @@ export async function getFilamentoPedidos(estado?: string): Promise<FilamentoPed
     const eventosMap: Record<string, EventoCompra[]> = {}
     for (const p of pedidosHistorial ?? []) {
       if (!p.user_id || !(p.total_rollos > 0)) continue
-      ;(eventosMap[p.user_id] ??= []).push({ fecha_iso: p.updated_at, kg: p.total_rollos })
+      ;(eventosMap[p.user_id] ??= []).push({ fecha_iso: p.created_at, kg: p.total_rollos })
     }
     for (const v of ventasHistorial ?? []) {
       if (!v.user_id || !(v.gramos > 0)) continue
@@ -683,7 +683,7 @@ async function calcularDescuentoProyectado(
   const [pedidosRes, ventasRes, extensionesRes, trialRes] = await Promise.all([
     supabase
       .from('filamento_pedidos')
-      .select('id, updated_at, total_rollos')
+      .select('id, created_at, total_rollos')
       .eq('user_id', userId)
       .in('estado', ['confirmado', 'entregado']),
     supabase
@@ -709,7 +709,7 @@ async function calcularDescuentoProyectado(
   const eventosExistentes: EventoCompra[] = [
     ...(pedidosRes.data ?? [])
       .filter((p: { id: string; total_rollos: number }) => p.id !== excludePedidoId && p.total_rollos > 0)
-      .map((p: { updated_at: string; total_rollos: number }) => ({ fecha_iso: p.updated_at, kg: p.total_rollos })),
+      .map((p: { created_at: string; total_rollos: number }) => ({ fecha_iso: p.created_at, kg: p.total_rollos })),
     ...(ventasRes.data ?? [])
       .filter((v: { gramos: number }) => v.gramos > 0)
       .map((v: { fecha: string; gramos: number }) => ({
@@ -760,7 +760,7 @@ export async function getMembresiaCliente(userId: string): Promise<MembresiaStat
   const [{ data: pedidos, error: e1 }, { data: ventas, error: e2 }, { data: extensiones, error: e3 }, { data: trial, error: e4 }] = await Promise.all([
     supabase
       .from('filamento_pedidos')
-      .select('updated_at, total_rollos')
+      .select('created_at, total_rollos')
       .eq('user_id', userId)
       .in('estado', ['confirmado', 'entregado']),
     supabase
@@ -783,8 +783,8 @@ export async function getMembresiaCliente(userId: string): Promise<MembresiaStat
     console.error('getMembresiaCliente errors:', { e1, e2, e3, e4 })
   }
 
-  const eventosPedidos: EventoCompra[] = (pedidos ?? []).map((p: { updated_at: string; total_rollos: number }) => ({
-    fecha_iso: p.updated_at,
+  const eventosPedidos: EventoCompra[] = (pedidos ?? []).map((p: { created_at: string; total_rollos: number }) => ({
+    fecha_iso: p.created_at,
     kg: p.total_rollos ?? 0,
   }))
 
@@ -1058,7 +1058,7 @@ export async function getMembresiasAdmin(): Promise<MembresiaAdminRow[]> {
   const supabase = createServiceClient()
 
   const [{ data: pedidosData }, { data: ventasData }, { data: usersData }, { data: notasData }] = await Promise.all([
-    supabase.from('filamento_pedidos').select('user_id, updated_at, total_rollos').in('estado', ['confirmado', 'entregado']).not('user_id', 'is', null),
+    supabase.from('filamento_pedidos').select('user_id, created_at, total_rollos').in('estado', ['confirmado', 'entregado']).not('user_id', 'is', null),
     supabase.from('filamento_ventas').select('user_id, fecha, gramos').not('user_id', 'is', null).is('pedido_id', null), // excluir copias de pedidos web
     supabase.auth.admin.listUsers({ perPage: 500 }),
     supabase.from('user_profiles').select('user_id, admin_apodo'),
@@ -1079,7 +1079,7 @@ export async function getMembresiasAdmin(): Promise<MembresiaAdminRow[]> {
   const eventosMap: Record<string, EventoCompra[]> = {}
   for (const p of pedidosData ?? []) {
     if (!p.user_id || !(p.total_rollos > 0)) continue
-    ;(eventosMap[p.user_id] ??= []).push({ fecha_iso: p.updated_at, kg: p.total_rollos })
+    ;(eventosMap[p.user_id] ??= []).push({ fecha_iso: p.created_at, kg: p.total_rollos })
   }
   for (const v of ventasData ?? []) {
     if (!v.user_id || !(v.gramos > 0)) continue
