@@ -638,82 +638,48 @@ function FullCard({ order }: { order: Order }) {
   const todosImpresos = items.length > 0 && impresos === items.length
 
   return (
-    <div className={`bg-card border rounded-xl p-4 shadow-sm space-y-3 border-l-4 ${todosImpresos ? 'border-l-green-500 border-green-200 dark:border-green-800' : 'border-l-cyan-500 border-border'}`}>
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${ESTADO_COLORS[order.estado]}`}>
-            {ESTADO_LABELS[order.estado]}
-          </span>
-          {order.fecha_entrega && <FechaEntregaBadge fecha={order.fecha_entrega} />}
-          <span className="text-xs text-muted-foreground">{ORIGEN_LABELS[order.origen] ?? order.origen}</span>
-          {order.metodo_pago && (
-            <span className="text-xs text-muted-foreground">{METODO_PAGO_LABELS[order.metodo_pago] ?? order.metodo_pago}</span>
-          )}
-        </div>
-        <span className="text-xs text-muted-foreground shrink-0">{formatDateTime(order.created_at)}</span>
+    <div className={`bg-card border rounded-xl p-3 shadow-sm space-y-2 border-l-4 ${todosImpresos ? 'border-l-green-500 border-green-200 dark:border-green-800' : 'border-l-cyan-500 border-border'}`}>
+      {/* Header compacto: estado + cliente + fecha en una sola línea */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${ESTADO_COLORS[order.estado]}`}>
+          {ESTADO_LABELS[order.estado]}
+        </span>
+        {order.cliente_id ? (
+          <a href={`/admin/clientes/${order.cliente_id}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-sm hover:underline">
+            {order.cliente_nombre}
+          </a>
+        ) : (
+          <span className="font-semibold text-sm">{order.cliente_nombre}</span>
+        )}
+        {order.pide_facturacion && (
+          <span className="inline-flex items-center px-1.5 py-0 rounded-full text-[10px] font-medium border bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-700">Factura</span>
+        )}
+        {order.cliente_telefono && (
+          <div className="flex items-center gap-0.5 text-xs text-muted-foreground">
+            <a href={`tel:${order.cliente_telefono}`} className="hover:underline">{order.cliente_telefono}</a>
+            <CopyButton text={order.cliente_telefono} />
+          </div>
+        )}
+        {order.fecha_entrega && <FechaEntregaBadge fecha={order.fecha_entrega} />}
+        <span className="text-xs text-muted-foreground ml-auto shrink-0">{formatDateTime(order.created_at)}</span>
       </div>
 
-      {/* Progreso impresión */}
+      {/* Progreso impresión compacto */}
       {items.length > 0 && (
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-xs">
-            <span className={`font-semibold ${todosImpresos ? 'text-green-600 dark:text-green-400' : 'text-cyan-700 dark:text-cyan-400'}`}>
-              {todosImpresos ? '✓ Todo impreso — listo para mover' : `🖨️ ${impresos} de ${items.length} impresos`}
-            </span>
-            <span className="text-muted-foreground">{Math.round((impresos / items.length) * 100)}%</span>
+        <div className="flex items-center gap-2">
+          <div className="w-full bg-secondary rounded-full h-1">
+            <div className={`h-1 rounded-full transition-all ${todosImpresos ? 'bg-green-500' : 'bg-cyan-500'}`} style={{ width: `${(impresos / items.length) * 100}%` }} />
           </div>
-          <div className="w-full bg-secondary rounded-full h-1.5">
-            <div
-              className={`h-1.5 rounded-full transition-all ${todosImpresos ? 'bg-green-500' : 'bg-cyan-500'}`}
-              style={{ width: `${(impresos / items.length) * 100}%` }}
-            />
-          </div>
+          <span className={`text-xs font-semibold shrink-0 ${todosImpresos ? 'text-green-600 dark:text-green-400' : 'text-cyan-700 dark:text-cyan-400'}`}>
+            {todosImpresos ? '✓ Todo' : `${impresos}/${items.length}`}
+          </span>
         </div>
       )}
 
-      {/* Cliente */}
-      <div className="flex items-start gap-6 flex-wrap">
-        <div>
-          <span className="text-xs text-muted-foreground block">Cliente</span>
-          <div className="flex items-center gap-2">
-            {order.cliente_id ? (
-              <a href={`/admin/clientes/${order.cliente_id}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-sm hover:underline">
-                {order.cliente_nombre}
-              </a>
-            ) : (
-              <span className="font-semibold text-sm">{order.cliente_nombre}</span>
-            )}
-            {order.pide_facturacion && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-700">
-                Factura
-              </span>
-            )}
-          </div>
-        </div>
-        {order.cliente_telefono && (
-          <div>
-            <span className="text-xs text-muted-foreground block">Teléfono</span>
-            <div className="flex items-center gap-1">
-              <a href={`tel:${order.cliente_telefono}`} className="text-sm font-medium hover:underline">
-                {order.cliente_telefono}
-              </a>
-              <CopyButton text={order.cliente_telefono} />
-            </div>
-          </div>
-        )}
-        {order.entrega === 'envio' && order.direccion_envio && (
-          <div>
-            <span className="text-xs text-muted-foreground block">Dirección</span>
-            <span className="text-sm">📦 {order.direccion_envio}</span>
-          </div>
-        )}
-      </div>
-
       {/* Productos con checkboxes */}
-      <div className="border-t border-border pt-3">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Productos</span>
+      <div className="space-y-1">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">Productos</span>
           <EditOrderItemsButton
             orderId={order.id}
             items={(order.order_items ?? []).map((i) => ({
@@ -724,61 +690,53 @@ function FullCard({ order }: { order: Order }) {
             }))}
           />
         </div>
-        <div className="space-y-2">
-          {items.map((item) => (
-            <div key={item.id} className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg ${item.impreso ? 'bg-green-50 dark:bg-green-900/10' : 'bg-secondary/30'}`}>
-              <div className="min-w-0 flex-1 text-sm">
-                <span className={`font-medium ${item.impreso ? 'line-through text-muted-foreground' : ''}`}>
-                  {item.products?.nombre ?? item.nombre_producto}
-                </span>
-                {(item.product_variants?.nombre_variante || item.nombre_variante) && (
-                  <span className="text-muted-foreground"> — {item.product_variants?.nombre_variante ?? item.nombre_variante}</span>
-                )}
-                <span className="text-muted-foreground"> × {item.cantidad}</span>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <OrderItemCheck itemId={item.id} impreso={item.impreso ?? false} cantidad={item.cantidad} cantidadImpresa={item.cantidad_impresa ?? 0} />
-                <span className="text-sm font-semibold">{formatARS(item.precio_unitario * item.cantidad)}</span>
-              </div>
+        {items.map((item) => (
+          <div key={item.id} className={`flex items-center justify-between gap-2 px-2 py-1 rounded-lg ${item.impreso ? 'bg-green-50 dark:bg-green-900/10' : 'bg-secondary/30'}`}>
+            <div className="min-w-0 flex-1 text-xs">
+              <span className={`font-medium ${item.impreso ? 'line-through text-muted-foreground' : ''}`}>
+                {item.products?.nombre ?? item.nombre_producto}
+              </span>
+              {(item.product_variants?.nombre_variante || item.nombre_variante) && (
+                <span className="text-muted-foreground"> — {item.product_variants?.nombre_variante ?? item.nombre_variante}</span>
+              )}
+              <span className="text-muted-foreground"> × {item.cantidad}</span>
             </div>
-          ))}
-        </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <OrderItemCheck itemId={item.id} impreso={item.impreso ?? false} cantidad={item.cantidad} cantidadImpresa={item.cantidad_impresa ?? 0} />
+              <span className="text-xs font-semibold">{formatARS(item.precio_unitario * item.cantidad)}</span>
+            </div>
+          </div>
+        ))}
       </div>
 
       {order.nota && <p className="text-xs text-muted-foreground italic">📝 {order.nota}</p>}
+      {order.entrega === 'envio' && order.direccion_envio && (
+        <p className="text-xs text-muted-foreground">📦 {order.direccion_envio}</p>
+      )}
 
-      <FechaEntregaInput orderId={order.id} fechaEntrega={order.fecha_entrega ?? null} />
-
-      {/* Total + Seña + Acciones */}
-      <div className="border-t border-border pt-3 flex items-end justify-between gap-3 flex-wrap">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Total:</span>
-              <span className="text-base font-bold">{formatARS(order.total)}</span>
-            </div>
-            {(order.sena ?? 0) > 0 && (
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span>Seña: <span className="font-medium text-foreground">{formatARS(order.sena ?? 0)}</span></span>
-                {order.total - (order.sena ?? 0) > 0 && (
-                  <span className="font-semibold text-orange-600 dark:text-orange-400">
-                    · Pendiente: {formatARS(order.total - (order.sena ?? 0))}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <CobrarInline orderId={order.id} total={order.total} sena={order.sena ?? 0} />
-          </div>
-          <OrderNotaInternaInput orderId={order.id} notaInterna={order.nota_interna ?? null} />
-          <CostoEstimadoInput orderId={order.id} total={order.total} costoEstimado={order.costo_estimado ?? null} />
-          <ConsignacionToggle orderId={order.id} esConsignacion={order.es_consignacion ?? false} diasDevolucion={order.dias_devolucion ?? 15} />
+      {/* Total + acciones en una fila */}
+      <div className="border-t border-border pt-2 flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className="text-sm font-bold">{formatARS(order.total)}</span>
+          {(order.sena ?? 0) > 0 && order.total - (order.sena ?? 0) > 0 && (
+            <span className="text-xs font-semibold text-orange-600 dark:text-orange-400">
+              Pendiente: {formatARS(order.total - (order.sena ?? 0))}
+            </span>
+          )}
+          <CobrarInline orderId={order.id} total={order.total} sena={order.sena ?? 0} />
         </div>
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <OrderActions orderId={order.id} estado={order.estado} />
           <GenerarPresupuestoBtn order={order} />
         </div>
+      </div>
+
+      {/* Campos secundarios colapsados */}
+      <div className="space-y-1">
+        <FechaEntregaInput orderId={order.id} fechaEntrega={order.fecha_entrega ?? null} />
+        <OrderNotaInternaInput orderId={order.id} notaInterna={order.nota_interna ?? null} />
+        <CostoEstimadoInput orderId={order.id} total={order.total} costoEstimado={order.costo_estimado ?? null} />
+        <ConsignacionToggle orderId={order.id} esConsignacion={order.es_consignacion ?? false} diasDevolucion={order.dias_devolucion ?? 15} />
       </div>
       <OrderEventLog orderId={order.id} />
     </div>
