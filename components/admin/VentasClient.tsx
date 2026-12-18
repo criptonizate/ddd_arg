@@ -389,7 +389,7 @@ export default function VentasClient({
             {grupos.imprimiendo.length > 0 && (
               <section>
                 <GrupoHeader cfg={GRUPO.imprimiendo} count={grupos.imprimiendo.length} />
-                <div className="space-y-3">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                   {grupos.imprimiendo.map((o) => <FullCard key={o.id} order={o} />)}
                 </div>
               </section>
