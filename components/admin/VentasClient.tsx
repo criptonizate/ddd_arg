@@ -731,12 +731,10 @@ function FullCard({ order }: { order: Order }) {
         </div>
       </div>
 
-      {/* Campos secundarios colapsados */}
+      {/* Campos secundarios */}
       <div className="space-y-1">
         <FechaEntregaInput orderId={order.id} fechaEntrega={order.fecha_entrega ?? null} />
         <OrderNotaInternaInput orderId={order.id} notaInterna={order.nota_interna ?? null} />
-        <CostoEstimadoInput orderId={order.id} total={order.total} costoEstimado={order.costo_estimado ?? null} />
-        <ConsignacionToggle orderId={order.id} esConsignacion={order.es_consignacion ?? false} diasDevolucion={order.dias_devolucion ?? 15} />
       </div>
       <OrderEventLog orderId={order.id} />
     </div>
